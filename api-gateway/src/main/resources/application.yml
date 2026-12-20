@@ -1,0 +1,71 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+        - AddResponseHeader=X-API-Version, v1
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        corsConfigurations:
+          '[/**]':
+            allowedOriginPatterns:
+              - "http://localhost:*"
+              - "http://127.0.0.1:*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+      routes:
+        - id: user-service-auth
+          uri: lb://user-service
+          predicates:
+            - Path=/api/v1/auth/**
+        - id: user-service-users
+          uri: lb://user-service
+          predicates:
+            - Path=/api/v1/users/**
+        - id: user-service-watchlists
+          uri: lb://user-service
+          predicates:
+            - Path=/api/v1/watchlists/**
+        - id: vulnerability-service
+          uri: lb://vulnerability-service
+          predicates:
+            - Path=/api/v1/vulnerabilities/**
+        - id: collector-service
+          uri: lb://collector-service
+          predicates:
+            - Path=/api/v1/collector/**
+        - id: notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/v1/notifications/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+
+secfeed:
+  jwt:
+    secret: ${JWT_SECRET:SecFeedLocalSigningKey2026_ChangeInProduction_32BytesMin!}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway

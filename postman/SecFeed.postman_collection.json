@@ -1,0 +1,370 @@
+{
+  "info": {
+    "name": "SecFeed API v1",
+    "description": "Kolekcja testowa dla platformy agregacji podatnosci SecFeed (API v1).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "jwtToken", "value": "" },
+    { "key": "createdVulnId", "value": "" },
+    { "key": "createdNoteId", "value": "" },
+    { "key": "createdRuleId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth & Users",
+      "item": [
+        {
+          "name": "Login (zapisuje token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('API version header', () => pm.expect(pm.response.headers.get('X-API-Version')).to.eql('v1'));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.token).to.be.a('string');",
+                  "pm.collectionVariables.set('jwtToken', json.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@secfeed.local\",\n  \"password\": \"Admin123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Register New User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Security Analyst\",\n  \"email\": \"test.analyst@secfeed.local\",\n  \"password\": \"Secret123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Protected Endpoint Without Token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Unauthorized without token', () => pm.response.to.have.status(401));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/me"
+          }
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/users/me"
+          }
+        },
+        {
+          "name": "List All Users",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/users"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Vulnerabilities, Notes & Export",
+      "item": [
+        {
+          "name": "Get All Vulnerabilities (cached)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vulnerabilities"
+          }
+        },
+        {
+          "name": "Search Vulnerabilities",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vulnerabilities?severity=CRITICAL&query=Apache"
+          }
+        },
+        {
+          "name": "Export Vulnerabilities (CSV)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vulnerabilities/export?format=csv&severity=CRITICAL"
+          }
+        },
+        {
+          "name": "Export Vulnerabilities (JSON)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vulnerabilities/export?format=json"
+          }
+        },
+        {
+          "name": "Get Vulnerability Stats",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vulnerabilities/stats"
+          }
+        },
+        {
+          "name": "Get Caffeine Cache Stats",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vulnerabilities/cache-stats"
+          }
+        },
+        {
+          "name": "Create Vulnerability",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('createdVulnId', pm.response.json().id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cveId\": \"CVE-2026-7777\",\n  \"title\": \"Critical Spring Cloud Gateway SpEL Injection\",\n  \"description\": \"RCE vulnerability in gateway expression evaluation.\",\n  \"source\": \"MANUAL\",\n  \"vendor\": \"Spring\",\n  \"severity\": \"CRITICAL\",\n  \"cvssScore\": 9.8,\n  \"tags\": \"spring,gateway,rce\",\n  \"url\": \"https://spring.io/security\"\n}"
+            },
+            "url": "{{baseUrl}}/vulnerabilities"
+          }
+        },
+        {
+          "name": "Add Analyst Note",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('createdNoteId', pm.response.json().id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Zweryfikowano wersje biblioteki na produkcji - wymaga aktualizacji.\"\n}"
+            },
+            "url": "{{baseUrl}}/vulnerabilities/{{createdVulnId}}/notes"
+          }
+        },
+        {
+          "name": "Get Analyst Notes",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/vulnerabilities/{{createdVulnId}}/notes"
+          }
+        },
+        {
+          "name": "Update Triage Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"MITIGATED\"\n}"
+            },
+            "url": "{{baseUrl}}/vulnerabilities/{{createdVulnId}}/status"
+          }
+        },
+        {
+          "name": "Delete Created Vulnerability",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/vulnerabilities/{{createdVulnId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Collector & Custom RSS Sources",
+      "item": [
+        {
+          "name": "Get Configured Sources",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/collector/sources"
+          }
+        },
+        {
+          "name": "Add Custom RSS Source (Niebezpiecznik)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"NIEBEZPIECZNIK\",\n  \"name\": \"Niebezpiecznik.pl\",\n  \"url\": \"https://niebezpiecznik.pl/feed/\",\n  \"format\": \"RSS\"\n}"
+            },
+            "url": "{{baseUrl}}/collector/sources"
+          }
+        },
+        {
+          "name": "Toggle Custom Source",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/collector/sources/NIEBEZPIECZNIK/toggle"
+          }
+        },
+        {
+          "name": "Delete Custom Source",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/collector/sources/NIEBEZPIECZNIK"
+          }
+        },
+        {
+          "name": "Get Circuit Breaker Status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/collector/status"
+          }
+        },
+        {
+          "name": "Publish Test CVE Event",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"source\": \"CERT_PL\",\n  \"vendor\": \"Spring\",\n  \"severity\": \"CRITICAL\"\n}"
+            },
+            "url": "{{baseUrl}}/collector/simulate"
+          }
+        },
+        {
+          "name": "Trigger Live Feed Sync (CERT Polska)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/collector/sync?source=CERT_PL"
+          }
+        },
+        {
+          "name": "Test Circuit Breaker Failure",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/collector/test-failure"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Watchlists (Webhooks) & Notifications",
+      "item": [
+        {
+          "name": "Get Watchlist Rules",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/watchlists"
+          }
+        },
+        {
+          "name": "Create Watchlist Rule with Webhook",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('createdRuleId', pm.response.json().id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cisco Zero-Days\",\n  \"keyword\": \"Cisco\",\n  \"minSeverity\": \"HIGH\",\n  \"sourceFilter\": null,\n  \"webhookUrl\": \"https://discord.com/api/webhooks/example\"\n}"
+            },
+            "url": "{{baseUrl}}/watchlists"
+          }
+        },
+        {
+          "name": "Get Generated Alerts",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/notifications"
+          }
+        },
+        {
+          "name": "Get Notification Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/notifications/stats"
+          }
+        },
+        {
+          "name": "Delete Created Watchlist Rule",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/watchlists/{{createdRuleId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

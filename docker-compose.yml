@@ -1,0 +1,196 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: secfeed-postgres
+    environment:
+      POSTGRES_DB: secfeed_vulns
+      POSTGRES_USER: secfeed
+      POSTGRES_PASSWORD: secfeed123
+    ports:
+      - "5432:5432"
+    volumes:
+      - secfeed_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U secfeed -d secfeed_vulns"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - secfeed-net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: secfeed-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - secfeed-net
+
+  eureka-server:
+    build:
+      context: .
+      dockerfile: eureka-server/Dockerfile
+    container_name: secfeed-eureka
+    environment:
+      EUREKA_HOSTNAME: eureka-server
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8761/actuator/health"]
+      interval: 8s
+      timeout: 5s
+      retries: 12
+    networks:
+      - secfeed-net
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: secfeed-gateway
+    environment:
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      JWT_SECRET: SecFeedLocalSigningKey2026_ChangeInProduction_32BytesMin!
+    ports:
+      - "8080:8080"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/actuator/health"]
+      interval: 8s
+      timeout: 5s
+      retries: 12
+    networks:
+      - secfeed-net
+
+  user-service:
+    build:
+      context: .
+      dockerfile: user-service/Dockerfile
+    container_name: secfeed-user-service
+    environment:
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+      JWT_SECRET: SecFeedLocalSigningKey2026_ChangeInProduction_32BytesMin!
+    ports:
+      - "8081:8081"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8081/actuator/health"]
+      interval: 8s
+      timeout: 5s
+      retries: 12
+    networks:
+      - secfeed-net
+
+  vulnerability-service:
+    build:
+      context: .
+      dockerfile: vulnerability-service/Dockerfile
+    container_name: secfeed-vulnerability-service
+    environment:
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: secfeed_vulns
+      DB_USER: secfeed
+      DB_PASS: secfeed123
+      RABBITMQ_HOST: rabbitmq
+    ports:
+      - "8082:8082"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8082/actuator/health"]
+      interval: 8s
+      timeout: 5s
+      retries: 12
+    networks:
+      - secfeed-net
+
+  collector-service:
+    build:
+      context: .
+      dockerfile: collector-service/Dockerfile
+    container_name: secfeed-collector-service
+    environment:
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+    ports:
+      - "8083:8083"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8083/actuator/health"]
+      interval: 8s
+      timeout: 5s
+      retries: 12
+    networks:
+      - secfeed-net
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: notification-service/Dockerfile
+    container_name: secfeed-notification-service
+    environment:
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      RABBITMQ_HOST: rabbitmq
+    ports:
+      - "8084:8084"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8084/actuator/health"]
+      interval: 8s
+      timeout: 5s
+      retries: 12
+    networks:
+      - secfeed-net
+
+  secfeed-ui:
+    build:
+      context: ./secfeed-ui
+      dockerfile: Dockerfile
+    container_name: secfeed-ui
+    ports:
+      - "${SECFEED_UI_PORT:-3005}:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - secfeed-net
+
+volumes:
+  secfeed_pg_data:
+
+networks:
+  secfeed-net:
+    driver: bridge

@@ -1,0 +1,21 @@
+# Maven / Java
+target/
+*.jar
+*.war
+*.class
+.mvn/timing.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Node / Frontend
+secfeed-ui/node_modules/
+secfeed-ui/dist/
+secfeed-ui/.env.local
+
+# Logs & Env
+*.log
+.env
